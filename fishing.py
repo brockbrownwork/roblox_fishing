@@ -4,16 +4,57 @@ import keyboard
 import pydirectinput
 import mss
 import math
-import pyttsx3  # NEW: Import text-to-speech library
+import pyttsx3
+import random  # NEW: For picking random phrases
 
 # --- CONFIGURATION ---
 COORDS_FISHING_CLICK = (968, 837)
 COORDS_CATCH_BUTTON = (1257, 843)
-REGION_FLAT_BIT = (946, 826, 28, 8)        
-REGION_SPLASH_ZONE = (781, 478, 391, 438) 
+REGION_FLAT_BIT = (946, 826, 28, 8)
+REGION_SPLASH_ZONE = (781, 478, 391, 438)
 
 SPLASH_THRESHOLD = 15
 COLOR_CHANGE_THRESHOLD = 30
+
+# --- PHRASE BANKS ---
+PHRASES_TIER_1 = [ # 10+ Fish (Pretty Good)
+    "Nice start, keeping the bucket moving.",
+    "Double digits baby, let's go.",
+    "Solid pace, the fish are biting.",
+    "Looking good, keep that momentum.",
+    "Smooth sailing so far.",
+    "Not bad at all, keep it up.",
+    "You're getting the hang of this.",
+    "The pile is growing steadily.",
+    "Good form, nice catch.",
+    "We are officially in business."
+]
+
+PHRASES_TIER_2 = [ # 50+ Fish (Really Good)
+    "You are an absolute machine right now.",
+    "Look at that pile! Incredible work.",
+    "Halfway to the century mark, don't stop.",
+    "The ecosystem is trembling before you.",
+    "You're on fire! Smoke coming off the reel.",
+    "This is a legendary run.",
+    "Spectacular performance, truly.",
+    "You are crushing it out there.",
+    "Efficiency is through the roof.",
+    "I've never seen fishing like this."
+]
+
+PHRASES_TIER_3 = [ # 100+ Fish (Exceedingly Good)
+    "UNSTOPPABLE. You have ascended.",
+    "Triple digits! You are a fishing god.",
+    "The ocean is empty because of you.",
+    "This is exceedingly good. History is being made.",
+    "Maximum efficiency achieved. Perfection.",
+    "Your power level is over nine thousand.",
+    "The fish fear you. You are the apex predator.",
+    "You have mastered the art completely.",
+    "Unbelievable. Simply waiting for the world record now.",
+    "You can stop now, you've won the game."
+]
 
 # --- SETUP ---
 pydirectinput.FAILSAFE = False
@@ -24,8 +65,7 @@ sct = mss.mss()
 
 # Initialize TTS Engine
 engine = pyttsx3.init()
-# Optional: Speed up the voice slightly
-engine.setProperty('rate', 170) 
+engine.setProperty('rate', 170)
 
 def toggle_bot():
     global bot_running
@@ -83,7 +123,7 @@ def get_color_fast(monitor_rect):
     return np.mean(img[:,:,:3], axis=(0,1))
 
 def main():
-    print("--- Full Nuclear Fishing Bot (With Voice) ---")
+    print("--- Full Nuclear Fishing Bot (With Encouragement) ---")
     print("Press F8 to START/PAUSE.")
     
     cast_count = 0
@@ -192,7 +232,15 @@ def main():
                 
                 # Speak every 10 fish
                 if fish_caught % 10 == 0:
-                    speech = f"You have caught... {fish_caught} fish. Rate is {int(fish_per_hour)} per hour."
+                    # Select phrase based on tier
+                    if fish_caught >= 100:
+                        phrase = random.choice(PHRASES_TIER_3)
+                    elif fish_caught >= 50:
+                        phrase = random.choice(PHRASES_TIER_2)
+                    else:
+                        phrase = random.choice(PHRASES_TIER_1)
+
+                    speech = f"{phrase} Total count is {fish_caught}."
                     print(f"   [VOICE] {speech}")
                     engine.say(speech)
                     engine.runAndWait()
