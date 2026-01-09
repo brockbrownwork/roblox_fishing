@@ -4,6 +4,7 @@ import keyboard
 import pydirectinput
 import mss
 import math
+import pyttsx3  # NEW: Import text-to-speech library
 
 # --- CONFIGURATION ---
 COORDS_FISHING_CLICK = (968, 837)
@@ -16,10 +17,15 @@ COLOR_CHANGE_THRESHOLD = 30
 
 # --- SETUP ---
 pydirectinput.FAILSAFE = False
-pydirectinput.PAUSE = 0  # CRITICAL: Removes library delays for smooth movement
+pydirectinput.PAUSE = 0 
 bot_running = False
 
 sct = mss.mss()
+
+# Initialize TTS Engine
+engine = pyttsx3.init()
+# Optional: Speed up the voice slightly
+engine.setProperty('rate', 170) 
 
 def toggle_bot():
     global bot_running
@@ -44,9 +50,6 @@ MSS_SPLASH = to_mss_rect(REGION_SPLASH_ZONE)
 MSS_FLAT = to_mss_rect(REGION_FLAT_BIT)
 
 def nuclear_glide(target_x, target_y):
-    """
-    Moves the mouse using DirectInput, one pixel at a time.
-    """
     target_x, target_y = int(target_x), int(target_y)
     start_x, start_y = pydirectinput.position()
     
@@ -56,30 +59,17 @@ def nuclear_glide(target_x, target_y):
     
     if dist == 0: return
 
-    # Loop through the distance, calculating each pixel step
     for i in range(int(dist)):
         if not bot_running: break
-        
         t = i / dist
         x = start_x + (diff_x * t)
         y = start_y + (diff_y * t)
-        
-        # pydirectinput MUST have integers
         pydirectinput.moveTo(int(x), int(y))
         
-        # No sleep here. The code execution time is the "natural" delay.
-        
-    # Ensure we finish exactly on the target
     pydirectinput.moveTo(target_x, target_y)
 
 def human_click(coords):
-    """
-    Glides to the coords using nuclear_glide, then clicks.
-    """
-    # 1. Travel to the spot pixel-by-pixel
     nuclear_glide(coords[0], coords[1])
-    
-    # 2. Perform the click
     pydirectinput.mouseDown()
     time.sleep(0.05) 
     pydirectinput.mouseUp()
@@ -93,11 +83,12 @@ def get_color_fast(monitor_rect):
     return np.mean(img[:,:,:3], axis=(0,1))
 
 def main():
-    print("--- Full Nuclear Fishing Bot ---")
-    print("All movements are pixel-by-pixel.")
+    print("--- Full Nuclear Fishing Bot (With Voice) ---")
     print("Press F8 to START/PAUSE.")
     
     cast_count = 0
+    fish_caught = 0
+    session_start_time = time.time()
 
     while True:
         if not bot_running:
@@ -142,10 +133,7 @@ def main():
         
         # --- MOVEMENT: NUCLEAR GLIDE TO CATCH ---
         print("   Crawling to catch button...")
-        # Note: We don't click yet, just move there
         nuclear_glide(COORDS_CATCH_BUTTON[0], COORDS_CATCH_BUTTON[1])
-        
-        # Tiny pause to let the game realize the mouse is there
         time.sleep(0.3)
 
         # --- STEP IV: Examine Flat Bit ---
@@ -169,7 +157,6 @@ def main():
 
             img = np.array(grab_screen(MSS_FLAT))
             curr_color = np.mean(img[:,:,:3], axis=(0,1))
-            
             dist = np.linalg.norm(curr_color - baseline_color)
             
             if dist > COLOR_CHANGE_THRESHOLD:
@@ -177,29 +164,40 @@ def main():
                 pydirectinput.mouseUp()
                 print(f"   CLICKED! (Diff: {dist:.2f})")
                 
-                # 2. RETRY LOGIC (Try 2 more times)
+                # 2. RETRY LOGIC
                 for i in range(2):
-                    # Small wait to let UI settle or bounce back
                     time.sleep(0.3) 
-                    
-                    # Check color again
                     check_img = np.array(grab_screen(MSS_FLAT))
                     check_color = np.mean(check_img[:,:,:3], axis=(0,1))
                     check_dist = np.linalg.norm(check_color - baseline_color)
                     
-                    # If the distance is SMALL (check_dist < threshold), 
-                    # it means the button matches the START color (baseline).
                     if check_dist < COLOR_CHANGE_THRESHOLD:
                         print(f"   Retry #{i+1} (Button didn't change)...")
                         pydirectinput.mouseDown()
-                        time.sleep(0.05)
+                        time.sleep(0.1)
                         pydirectinput.mouseUp()
                     else:
-                        print("   Catch verified (Button gone/changed).")
                         break
                 
                 catch_triggered = True
-                time.sleep(2) 
+                time.sleep(2)
+                
+                # --- STATS & VOICE ---
+                fish_caught += 1
+                elapsed_seconds = time.time() - session_start_time
+                fish_per_hour = (fish_caught / elapsed_seconds) * 3600
+                elapsed_min = elapsed_seconds / 60
+                
+                print(f"   [STATS] Total: {fish_caught} | Rate: {fish_per_hour:.1f} fish/hr | Runtime: {elapsed_min:.1f} min")
+                
+                # Speak every 10 fish
+                if fish_caught % 10 == 0:
+                    speech = f"You have caught... {fish_caught} fish. Rate is {int(fish_per_hour)} per hour."
+                    print(f"   [VOICE] {speech}")
+                    engine.say(speech)
+                    engine.runAndWait()
+                
+                time.sleep(1) 
 
         print("VI. Restarting...")
         time.sleep(1)
